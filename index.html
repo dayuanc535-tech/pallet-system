@@ -726,6 +726,29 @@
   [data-sound=off] .soundbtn .ic-on{display:none}
   [data-sound=off] .soundbtn .ic-off{display:block}
   @media print{.soundbtn{display:none}}
+
+  /* ---- 節日登入氛圍（約5秒，不擋操作） ---- */
+  #festive{position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden}
+  #festive .fx-tint{position:absolute;inset:0;opacity:0;animation:fxTint 5.2s ease-in-out forwards}
+  #festive .fx-p{position:absolute;opacity:0;will-change:transform,opacity;user-select:none;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+  #festive .fx-greet{position:absolute;left:0;right:0;top:15%;text-align:center;opacity:0;padding:0 16px;
+    animation:fxGreet 5.2s ease-in-out forwards}
+  #festive .fx-greet b{display:inline-block;font-size:clamp(28px,7vw,52px);font-weight:900;color:#fff;
+    letter-spacing:.06em;text-shadow:0 2px 20px rgba(0,0,0,.6),0 0 2px rgba(0,0,0,.45)}
+  #festive .fx-greet i{display:block;font-style:normal;margin-top:8px;font-size:clamp(13px,3.2vw,18px);
+    font-weight:700;color:rgba(255,255,255,.94);letter-spacing:.18em;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+  @keyframes fxTint{0%{opacity:0}16%{opacity:1}72%{opacity:1}100%{opacity:0}}
+  @keyframes fxGreet{0%{opacity:0;transform:translateY(16px) scale(.95)}14%{opacity:1;transform:translateY(0) scale(1)}
+    72%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-10px) scale(1.03)}}
+  @keyframes fxFall{0%{opacity:0;transform:translateY(-10vh) translateX(0) rotate(0)}10%{opacity:1}90%{opacity:1}
+    100%{opacity:0;transform:translateY(118vh) translateX(var(--dx,0)) rotate(var(--rot,180deg))}}
+  @keyframes fxRise{0%{opacity:0;transform:translateY(0) translateX(0) rotate(0)}12%{opacity:1}88%{opacity:1}
+    100%{opacity:0;transform:translateY(-128vh) translateX(var(--dx,0)) rotate(var(--rot,0))}}
+  @keyframes fxFloat{0%{opacity:0;transform:translate(0,0)}12%{opacity:1}50%{transform:translate(var(--dx,20px),-16px)}
+    88%{opacity:1}100%{opacity:0;transform:translate(0,10px)}}
+  @keyframes fxBurst{0%{opacity:0;transform:scale(.2)}20%{opacity:1;transform:scale(1.25)}55%{opacity:.95;transform:scale(1)}
+    100%{opacity:0;transform:scale(1.5)}}
+  @media (prefers-reduced-motion: reduce){ #festive .fx-p{display:none} }
 </style>
 <script>
   /* 早期套用主題，避免畫面閃白 */
@@ -1688,6 +1711,7 @@ function showGate(mode){
   $("#gLogin").onclick = doLogin;
   $("#gCode").addEventListener("keydown", function(e){ if(e.key==="Enter") doLogin(); });
   $("#backMenu").onclick = function(){ $("#gStaff").classList.add("hide"); $("#gMenu").classList.remove("hide"); $("#gMsg").className="msg"; $("#gCode").value=""; };
+  playFestive();   // 節日登入氛圍（有節日才觸發）
 }
 function openLogin(kind){
   loginTarget = kind;
@@ -3073,6 +3097,132 @@ function dimg(u){
   u=String(u==null?"":u).trim(); if(!u) return "";
   var m=u.match(/\/file\/d\/([A-Za-z0-9_-]+)/)||u.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]+)/)||u.match(/[?&]id=([A-Za-z0-9_-]+)/)||u.match(/\/d\/([A-Za-z0-9_-]+)/);
   return m?("https://lh3.googleusercontent.com/d/"+m[1]):u;
+}
+
+/* ===== 節日登入氛圍（約5秒視覺動畫＋合成音樂；純前端、免音檔、尊重靜音鈕） ===== */
+var FEST_THEMES = {
+  cny:{g:"新年快樂",s:"恭喜發財 · 萬事如意",e:["🏮","🧧","✨","🎊"],motion:"fall",n:26,
+    tint:"radial-gradient(60% 50% at 50% 28%,rgba(235,170,50,.42),transparent 70%),linear-gradient(180deg,rgba(150,22,16,.26),rgba(90,12,8,.4))",
+    snd:{type:"triangle",gap:.17,dur:.34,vol:.2,notes:[523.25,587.33,659.25,783.99,880,1046.5]}},
+  lantern:{g:"元宵節快樂",s:"月圓人團圓",e:["🏮","✨","🏮"],motion:"rise",n:18,
+    tint:"radial-gradient(60% 60% at 50% 62%,rgba(240,155,45,.4),transparent 72%)",
+    snd:{type:"sine",gap:.24,dur:.5,vol:.16,notes:[659.25,783.99,880,783.99,659.25]}},
+  qingming:{g:"清明",s:"慎終追遠 · 春意盎然",e:["🌿","🍃","🌸","🍃"],motion:"fall",n:22,
+    tint:"linear-gradient(180deg,rgba(120,170,120,.2),rgba(60,110,70,.3))",
+    snd:{type:"sine",gap:.34,dur:.6,vol:.14,notes:[880,783.99,659.25,587.33,523.25]}},
+  dragonboat:{g:"端午安康",s:"龍舟競渡 · 粽葉飄香",e:["🐉","🛶","🎋","🐲"],motion:"float",n:16,
+    tint:"linear-gradient(180deg,rgba(40,120,140,.26),rgba(20,70,90,.36))",
+    snd:{type:"triangle",gap:.2,dur:.3,vol:.18,notes:[293.66,0,587.33,587.33,783.99,880]}},
+  midautumn:{g:"中秋團圓",s:"花好月圓 · 千里嬋娟",e:["🌕","🐰","🏮","✨"],motion:"rise",n:18,
+    tint:"radial-gradient(55% 45% at 50% 24%,rgba(250,232,165,.5),transparent 70%),linear-gradient(180deg,rgba(20,30,70,.32),rgba(10,15,45,.42))",
+    snd:{type:"sine",gap:.5,dur:1.1,vol:.16,notes:[261.63,659.25,783.99,880]}},
+  national:{g:"國慶快樂",s:"普天同慶",e:["🎆","🎇","✨","🎊"],motion:"burst",n:20,
+    tint:"linear-gradient(180deg,rgba(180,30,40,.2),rgba(30,40,120,.3))",
+    snd:{type:"triangle",gap:.16,dur:.32,vol:.2,notes:[523.25,659.25,783.99,1046.5,0,783.99,1046.5]}},
+  xmas:{g:"聖誕快樂",s:"Merry Christmas",e:["❄️","🎄","🎁","⛄","❄️"],motion:"fall",n:30,
+    tint:"radial-gradient(60% 50% at 50% 42%,rgba(40,120,70,.28),transparent 72%),linear-gradient(180deg,rgba(160,30,40,.24),rgba(20,60,40,.34))",
+    snd:{type:"triangle",gap:.2,dur:.34,vol:.18,notes:[659.25,659.25,659.25,0,659.25,659.25,659.25,0,659.25,783.99,523.25,587.33,659.25]}},
+  newyear:{g:"新年快樂",s:"HAPPY NEW YEAR",e:["🎆","🎇","✨","🎊","🥂"],motion:"burst",n:22,
+    tint:"linear-gradient(180deg,rgba(210,170,60,.24),rgba(20,25,60,.42))",
+    snd:{type:"triangle",gap:.15,dur:.3,vol:.2,notes:[523.25,659.25,783.99,1046.5,1318.51]}},
+  valentine:{g:"情人節快樂",s:"Happy Valentine's",e:["💕","🌹","💗","💞"],motion:"rise",n:18,
+    tint:"radial-gradient(60% 60% at 50% 60%,rgba(240,120,160,.32),transparent 72%)",
+    snd:{type:"sine",gap:.26,dur:.5,vol:.15,notes:[523.25,659.25,783.99,987.77,1046.5]}},
+  halloween:{g:"萬聖節快樂",s:"Trick or Treat",e:["🎃","👻","🦇","🍬"],motion:"float",n:16,
+    tint:"linear-gradient(180deg,rgba(220,120,30,.24),rgba(60,30,80,.4))",
+    snd:{type:"sine",gap:.3,dur:.5,vol:.14,notes:[440,523.25,622.25,440,415.3]}},
+  mothersday:{g:"母親節快樂",s:"媽媽辛苦了",e:["🌸","💐","💗","🌷"],motion:"rise",n:18,
+    tint:"radial-gradient(60% 60% at 50% 60%,rgba(240,150,180,.3),transparent 72%)",
+    snd:{type:"sine",gap:.26,dur:.5,vol:.15,notes:[523.25,659.25,783.99,880,783.99]}},
+  fathersday:{g:"父親節快樂",s:"88節 · 爸爸辛苦了",e:["👔","🎁","💙","🏆"],motion:"rise",n:16,
+    tint:"radial-gradient(60% 60% at 50% 60%,rgba(80,130,200,.28),transparent 72%)",
+    snd:{type:"sine",gap:.26,dur:.5,vol:.15,notes:[392,523.25,659.25,783.99]}}
+};
+// 農曆節日國曆日期（lunardate 預算 2026–2031，春節為區間：除夕～初五）
+var FEST_LUNAR = {
+  cny:["2026-02-16/2026-02-21","2027-02-05/2027-02-10","2028-01-25/2028-01-30","2029-02-12/2029-02-17","2030-02-02/2030-02-07","2031-01-22/2031-01-27"],
+  lantern:["2026-03-03","2027-02-20","2028-02-09","2029-02-27","2030-02-17","2031-02-06"],
+  dragonboat:["2026-06-19","2027-06-09","2028-05-28","2029-06-16","2030-06-05","2031-06-24"],
+  midautumn:["2026-09-25","2027-09-15","2028-10-03","2029-09-22","2030-09-12","2031-10-01"]
+};
+function pad2f(n){return(n<10?"0":"")+n;}
+function festThemeId(d){
+  var y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),iso=y+"-"+pad2f(m)+"-"+pad2f(day);
+  if(FEST_LUNAR.cny.some(function(x){var a=x.split("/");return iso>=a[0]&&iso<=a[1];})) return "cny";
+  if(FEST_LUNAR.lantern.indexOf(iso)>=0) return "lantern";
+  if(FEST_LUNAR.dragonboat.indexOf(iso)>=0) return "dragonboat";
+  if(FEST_LUNAR.midautumn.indexOf(iso)>=0) return "midautumn";
+  if(m===12&&day>=24&&day<=25) return "xmas";
+  if((m===12&&day===31)||(m===1&&day===1)) return "newyear";
+  if(m===4&&day>=3&&day<=5) return "qingming";
+  if(m===10&&day===10) return "national";
+  if(m===10&&day===31) return "halloween";
+  if(m===2&&day===14) return "valentine";
+  if(m===8&&day===8) return "fathersday";
+  if(m===5){ var f=new Date(y,4,1).getDay(); if(day===1+((7-f)%7)+7) return "mothersday"; } // 5月第2個週日
+  return null;
+}
+function festSoundOn(){ return document.documentElement.getAttribute("data-sound")!=="off"; }
+function festJingle(snd){
+  if(!snd||!festSoundOn()) return;
+  var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  if(!window._festAC){ try{ window._festAC=new AC(); }catch(e){ return; } }
+  var ctx=window._festAC;
+  function play(){
+    try{
+      var t0=ctx.currentTime+0.06, gap=snd.gap||0.24, dur=snd.dur||0.4, vol=snd.vol||0.16;
+      snd.notes.forEach(function(f,i){
+        if(!f) return;   // 0＝休止
+        var start=t0+i*gap, o=ctx.createOscillator(), g=ctx.createGain();
+        o.type=snd.type||"triangle"; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,start);
+        g.gain.exponentialRampToValueAtTime(vol,start+0.03);
+        g.gain.exponentialRampToValueAtTime(0.0008,start+dur);
+        o.connect(g); g.connect(ctx.destination); o.start(start); o.stop(start+dur+0.05);
+      });
+    }catch(e){}
+  }
+  if(ctx.state==="running"){ play(); return; }
+  // 自動播放被瀏覽器擋：第一次互動（點登入等）時再響
+  var fired=false;
+  function once(){ if(fired) return; fired=true;
+    ["pointerdown","keydown","touchstart"].forEach(function(ev){document.removeEventListener(ev,once,true);});
+    ctx.resume().then(play).catch(function(){ play(); }); }
+  ["pointerdown","keydown","touchstart"].forEach(function(ev){document.addEventListener(ev,once,true);});
+}
+var festivePlayed=false;
+function playFestive(){
+  try{
+    if(festivePlayed) return;
+    var forced=new URLSearchParams(location.search).get("festive");   // ?festive=xmas 可預覽；?festive=off 關閉
+    if(forced==="off"){ festivePlayed=true; return; }
+    var id=forced||festThemeId(new Date());
+    if(!id||!FEST_THEMES[id]) return;
+    festivePlayed=true;
+    var t=FEST_THEMES[id];
+    var wrap=document.createElement("div"); wrap.id="festive";
+    var tint=document.createElement("div"); tint.className="fx-tint"; tint.style.background=t.tint; wrap.appendChild(tint);
+    if(!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
+      var n=t.n||20;
+      for(var i=0;i<n;i++){
+        var p=document.createElement("span"); p.className="fx-p"; p.textContent=t.e[i%t.e.length];
+        var dur=3.2+Math.random()*2.2, delay=Math.random()*1.6,
+            kf=t.motion==="rise"?"fxRise":t.motion==="float"?"fxFloat":t.motion==="burst"?"fxBurst":"fxFall";
+        p.style.left=(Math.random()*100)+"%";
+        p.style.fontSize=(16+Math.random()*26)+"px";
+        p.style.top=(t.motion==="fall"?-8:t.motion==="rise"?108:(8+Math.random()*78))+"%";
+        p.style.setProperty("--dx",(Math.random()*80-40)+"px");
+        p.style.setProperty("--rot",(Math.random()*360-180)+"deg");
+        p.style.animation=kf+" "+dur+"s ease-in-out "+delay+"s forwards";
+        wrap.appendChild(p);
+      }
+    }
+    var gr=document.createElement("div"); gr.className="fx-greet";
+    gr.innerHTML="<b>"+t.g+"</b><i>"+t.s+"</i>"; wrap.appendChild(gr);
+    document.body.appendChild(wrap);
+    festJingle(t.snd);
+    setTimeout(function(){ if(wrap&&wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 5400);
+  }catch(e){}
 }
 var custCache=[];
 async function loadCustomers(){
