@@ -750,7 +750,7 @@
     100%{opacity:0;transform:scale(1.5)}}
   @media (prefers-reduced-motion: reduce){ #festive .fx-p{display:none} }
   /* 跨年倒數（12/31） */
-  .nycount{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9997;pointer-events:none;
+  .nycount{position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:9997;pointer-events:none;
     display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;
     background:linear-gradient(180deg,rgba(22,26,52,.84),rgba(12,14,32,.84));
     border:1px solid rgba(255,220,130,.42);border-radius:16px;padding:9px 22px;
@@ -761,7 +761,7 @@
   .nycount .nyt{font-size:30px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.05em;
     text-shadow:0 0 16px rgba(255,210,120,.65)}
   .nycount.hit .nyb{font-size:23px;font-weight:900;color:#ffe08a;text-shadow:0 0 18px rgba(255,200,90,.85)}
-  @media(max-width:560px){ .nycount{bottom:16px;padding:8px 16px} .nycount .nyt{font-size:26px} }
+  @media(max-width:560px){ .nycount{padding:8px 16px} .nycount .nyt{font-size:26px} }
 </style>
 <script>
   /* 早期套用主題，避免畫面閃白 */
@@ -3253,6 +3253,7 @@ function newyearCountdown(){
   try{
     if(document.getElementById("nyCount")) return;
     var el=document.createElement("div"); el.id="nyCount"; el.className="nycount"; document.body.appendChild(el);
+    try{ var tb=document.querySelector(".topbar"); if(tb) el.style.top=(Math.round(tb.getBoundingClientRect().bottom)+10)+"px"; }catch(e){}
     var fired=false;
     function pad(n){return(n<10?"0":"")+n;}
     function target(){ var n=new Date(); return new Date(n.getFullYear()+1,0,1,0,0,0,0); }
