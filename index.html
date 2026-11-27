@@ -729,10 +729,10 @@
 
   /* ---- 節日登入氛圍（約5秒，不擋操作） ---- */
   #festive{position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden}
-  #festive .fx-tint{position:absolute;inset:0;opacity:0;animation:fxTint 5.2s ease-in-out forwards}
+  #festive .fx-tint{position:absolute;inset:0;opacity:0;animation:fxTint 5s ease-in-out forwards}
   #festive .fx-p{position:absolute;opacity:0;will-change:transform,opacity;user-select:none;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
   #festive .fx-greet{position:absolute;left:0;right:0;top:15%;text-align:center;opacity:0;padding:0 16px;
-    animation:fxGreet 5.2s ease-in-out forwards}
+    animation:fxGreet 5s ease-in-out forwards}
   #festive .fx-greet b{display:inline-block;font-size:clamp(28px,7vw,52px);font-weight:900;color:#fff;
     letter-spacing:.06em;text-shadow:0 2px 20px rgba(0,0,0,.6),0 0 2px rgba(0,0,0,.45)}
   #festive .fx-greet i{display:block;font-style:normal;margin-top:8px;font-size:clamp(13px,3.2vw,18px);
@@ -1252,6 +1252,7 @@
           <option value="tx">棧板明細管理</option>
           <option value="log">異動紀錄查詢</option>
           <option value="adj">調整累計未還</option>
+          <option value="health">網站巡檢</option>
         </select>
 
         <!-- 場名管理 -->
@@ -1395,6 +1396,17 @@
           <button type="button" class="btnG" id="logQuery" style="margin-top:12px;width:100%">查詢異動紀錄</button>
           <div class="msg" id="logMsg"></div>
           <div id="logList" style="margin-top:12px"></div>
+        </div>
+
+        <div id="mgrHealth" class="mgrsec hide" style="margin-top:18px">
+          <p class="csub" style="margin-top:0">系統每週一早上 08:00 會自動巡檢並把結果 LINE 通知管理員；能自動修復的項目（遺失的設定表、簽收照片分享權限、排程觸發器）會當場修好。下方可隨時手動立即巡檢。</p>
+          <button type="button" class="btnG" id="healthRun" style="margin-top:4px;width:100%">立即巡檢一次</button>
+          <div class="msg" id="healthMsg"></div>
+          <div id="healthList" style="margin-top:12px"></div>
+          <div class="adjhist" style="margin-top:18px">
+            <div class="adjhisthead"><span>巡檢紀錄</span><button type="button" class="btnMini" id="healthLogRefresh">重新整理</button></div>
+            <div id="healthLogList" class="adjhistlist"><span class="csub">尚未載入</span></div>
+          </div>
         </div>
       </section>
     </div>
@@ -1910,9 +1922,11 @@ function switchMgr(v){
   if($("#mgrTx"))     $("#mgrTx").classList.toggle("hide", v!=="tx");
   if($("#mgrAdj"))    $("#mgrAdj").classList.toggle("hide", v!=="adj");
   if($("#mgrLog"))    $("#mgrLog").classList.toggle("hide", v!=="log");
+  if($("#mgrHealth")) $("#mgrHealth").classList.toggle("hide", v!=="health");
   if(v==="tx") txMgrInit();
   if(v==="adj") adjInit();
   if(v==="log") logInit();
+  if(v==="health") healthInit();
 }
 
 /* ---- 調整累計未還（管理員）---- */
@@ -2337,6 +2351,40 @@ function logCard(x){
       '<div style="margin-top:5px;color:var(--ink2)">'+esc(x.明細||"")+'</div>'+
     '</div>'+
   '</div>';
+}
+/* ===== 網站巡檢（管理員）===== */
+function healthInit(){
+  if($("#healthRun")) $("#healthRun").onclick=runHealthCheck;
+  if($("#healthLogRefresh")) $("#healthLogRefresh").onclick=loadHealthLog;
+  loadHealthLog();
+}
+function healthDot(s){ return s==="ok"?"✅":s==="fixed"?"🔧":s==="warn"?"⚠️":"❌"; }
+async function runHealthCheck(){
+  var btn=$("#healthRun"), m=$("#healthMsg"), box=$("#healthList");
+  if(btn){ btn.disabled=true; btn.textContent="巡檢中…（約 5～15 秒）"; }
+  if(m){ m.className="msg"; m.textContent=""; }
+  var r=await api({action:"healthCheck", uid:ME.uid});
+  if(btn){ btn.disabled=false; btn.textContent="立即巡檢一次"; }
+  if(!r||!r.ok){ if(m){ m.className="msg err"; m.textContent=""+((r&&r.error)||"巡檢失敗"); } return; }
+  var s=r.摘要||{};
+  box.innerHTML='<div class="csub" style="margin-bottom:8px">'+esc(r.時間)+'　正常 '+(s.ok||0)+'・修復 '+(s.fixed||0)+'・警告 '+(s.warn||0)+'・失敗 '+(s.fail||0)+'</div>'+
+    (r.items||[]).map(function(x){
+      return '<div class="editbox" style="margin:0 0 8px;padding:11px 14px"><div style="font-size:13.5px;line-height:1.6">'+
+        healthDot(x.狀態)+' <b>'+esc(x.項目)+'</b>'+(x.說明?'<div class="csub" style="margin-top:2px">'+esc(x.說明)+'</div>':'')+'</div></div>';
+    }).join("");
+  if(m){ m.className="msg ok"; m.textContent=(s.fixed?("已自動修復 "+s.fixed+" 項；"):"")+((s.warn||s.fail)?("有 "+((s.warn||0)+(s.fail||0))+" 項需留意"):"全部正常 👍"); }
+  loadHealthLog();
+}
+async function loadHealthLog(){
+  var box=$("#healthLogList"); if(!box) return;
+  box.innerHTML='<span class="csub">載入中…</span>';
+  var r=await api({action:"healthLog", uid:ME.uid});
+  if(!r||!r.ok){ box.innerHTML='<span class="csub">'+esc((r&&r.error)||"載入失敗")+'</span>'; return; }
+  var list=r.list||[];
+  if(!list.length){ box.innerHTML='<span class="csub">尚無巡檢紀錄（每週一自動執行，或按上方立即巡檢）</span>'; return; }
+  box.innerHTML=list.map(function(x){
+    return '<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><span class="csub" style="font-variant-numeric:tabular-nums">'+esc(x.時間)+'</span>　正常'+esc(x.正常)+'／修復'+esc(x.已修復)+'／警告'+esc(x.警告)+'／失敗'+esc(x.失敗)+'</div>';
+  }).join("");
 }
 function editTxRow(row){
   var box=$("#txrow-"+row); if(!box) return;
@@ -3231,7 +3279,7 @@ function runFestive(id){
     gr.innerHTML="<b>"+t.g+"</b><i>"+t.s+"</i>"; wrap.appendChild(gr);
     document.body.appendChild(wrap);
     festJingle(t.snd);
-    setTimeout(function(){ if(wrap&&wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 5400);
+    setTimeout(function(){ if(wrap&&wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 5000);   // 節日動畫統一 5 秒
   }catch(e){}
 }
 var festivePlayed=false;
@@ -3494,9 +3542,9 @@ function acctLimitMgr(){
   var pick=$("#mgrPick");
   if(pick){
     Array.prototype.slice.call(pick.options).forEach(function(o){
-      if(o.value==="site"||o.value==="adj") o.remove();
+      if(o.value==="site"||o.value==="adj"||o.value==="health") o.remove();
     });
-    if(pick.value==="site"||pick.value==="adj"){ pick.value="cust"; }
+    if(pick.value==="site"||pick.value==="adj"||pick.value==="health"){ pick.value="cust"; }
   }
 }
 async function delPerson(code,name){
